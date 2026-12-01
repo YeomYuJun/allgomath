@@ -24,6 +24,7 @@ public final class KnownRoutes {
             "/fourier-transform",
             "/sorting",
             "/problems/:problemId",
+            "/ai-problem-lab",
             "/privacy"
     );
 

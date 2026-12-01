@@ -30,6 +30,14 @@ scrape_configs:
     scrape_interval: 15s
     scrape_timeout: 10s
 
+  # AI Problem Lab 서비스. /metrics 는 관리 포트 9100 에 있고 compose 가 게시하지 않는다.
+  - job_name: 'allgomath-ai'
+    static_configs:
+      - targets: ['allgomath-ai:9100']
+    metrics_path: '/metrics'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+
   # Redis 모니터링
   - job_name: 'redis'
     static_configs:

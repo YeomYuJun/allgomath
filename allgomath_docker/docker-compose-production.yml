@@ -48,6 +48,46 @@ services:
         max-file: "3"
         labels: "service=allgomath-api"
 
+  # AI Problem Lab (allgomath-ai 저장소의 Node 서비스). /api/ai/** 는 CloudFront 가 8081 로 보낸다.
+  allgomath-ai:
+    # allgomath-ai 의 deploy.yml 이 레지스트리 이미지를 pull 한 뒤 이 이름으로 tag 한다.
+    # 확인 필요: 비공개 레지스트리 주소와 EC2 의 레지스트리 로그인.
+    image: allgomath_docker-allgomath-ai:latest
+    container_name: allgomath-ai
+    ports:
+      - "8081:8081"
+    # 관리 포트 9100(/metrics, /health)은 게시하지 않는다. prometheus 는 monitoring_network 로 수집한다.
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ALLGOMATH_AI_ENABLED=${ALLGOMATH_AI_ENABLED:-false}
+      - ALLGOMATH_AI_DAILY_BUDGET_USD=${ALLGOMATH_AI_DAILY_BUDGET_USD:-}
+      - ALLGOMATH_AI_ORIGIN_SECRET=${ALLGOMATH_AI_ORIGIN_SECRET:-}
+      - REDIS_URL=redis://allgomath-redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_network
+      - monitoring_network
+    volumes:
+      - ./logs-ai:/app/logs
+    restart: unless-stopped
+    # 확인 필요: CPU·메모리 상한은 EC2 사양 확인 후 정한다.
+    # Health Check
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9100/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # Logging
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        labels: "service=allgomath-ai"
+
   # Redis Cache
   redis:
     image: redis:7-alpine
