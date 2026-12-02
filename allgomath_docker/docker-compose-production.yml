@@ -1,5 +1,10 @@
 version: '3.8'
 
+# 메모리 2GB 서버 한 대 기준 상한. 외부에 게시하는 포트는 nginx 의 80, 443 뿐이다.
+# 나머지 서비스는 Docker 네트워크 안에서 서비스 이름으로만 접근한다.
+# prometheus, grafana, alertmanager, redis-exporter 는 profile monitoring 이다. 기본 up 에서 빠지고
+# --profile monitoring 을 줄 때만 뜬다(켜는 절차는 scripts/server-setup.sh 의 MONITORING=1).
+
 services:
   # Spring Boot Application
   allgomath-api:
@@ -7,13 +12,12 @@ services:
       context: ..  # allgomath 루트 디렉토리
       dockerfile: Dockerfile
     container_name: allgomath-api
-    ports:
-      - "8080:8080"
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - SPRING_DATA_REDIS_HOST=allgomath-redis
       - SPRING_DATA_REDIS_PORT=6379
-      - JAVA_OPTS=-Xms1g -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - JAVA_OPTS=-Xms256m -Xmx512m -XX:+UseSerialGC
       - MANAGEMENT_METRICS_TAGS_APPLICATION=allgomath-api
     depends_on:
       redis:
@@ -29,10 +33,10 @@ services:
       resources:
         limits:
           cpus: '2.0'
-          memory: 4G
+          memory: 768M
         reservations:
-          cpus: '1.0'
-          memory: 2G
+          cpus: '0.5'
+          memory: 384M
     # Health Check
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
@@ -48,21 +52,18 @@ services:
         max-file: "3"
         labels: "service=allgomath-api"
 
-  # AI Problem Lab (allgomath-ai 저장소의 Node 서비스). /api/ai/** 는 CloudFront 가 8081 로 보낸다.
+  # AI Problem Lab (allgomath-ai 저장소의 Node 서비스). nginx 가 /api/ai/ 를 8081 로 넘긴다.
   allgomath-ai:
-    # allgomath-ai 의 deploy.yml 이 레지스트리 이미지를 pull 한 뒤 이 이름으로 tag 한다.
-    # 확인 필요: 비공개 레지스트리 주소와 EC2 의 레지스트리 로그인.
-    image: allgomath_docker-allgomath-ai:latest
+    # allgomath-ai 저장소의 deploy.yml 이 GHCR 에 올리고, 서버에서 로그인해 pull 한다.
+    image: ghcr.io/yeomyujun/allgomath-ai:latest
     container_name: allgomath-ai
-    ports:
-      - "8081:8081"
-    # 관리 포트 9100(/metrics, /health)은 게시하지 않는다. prometheus 는 monitoring_network 로 수집한다.
+    # 관리 포트 9100(/metrics, /health)은 prometheus 가 monitoring_network 로 수집한다.
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ALLGOMATH_AI_ENABLED=${ALLGOMATH_AI_ENABLED:-false}
       - ALLGOMATH_AI_DAILY_BUDGET_USD=${ALLGOMATH_AI_DAILY_BUDGET_USD:-}
-      - ALLGOMATH_AI_ORIGIN_SECRET=${ALLGOMATH_AI_ORIGIN_SECRET:-}
-      - REDIS_URL=redis://allgomath-redis:6379
+      - ALLGOMATH_AI_ORIGIN_SECRET=${ALLGOMATH_AI_ORIGIN_SECRET}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@allgomath-redis:6379
     depends_on:
       redis:
         condition: service_healthy
@@ -72,7 +73,15 @@ services:
     volumes:
       - ./logs-ai:/app/logs
     restart: unless-stopped
-    # 확인 필요: CPU·메모리 상한은 EC2 사양 확인 후 정한다.
+    # Resource Limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 384M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
     # Health Check
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9100/health"]
@@ -92,12 +101,18 @@ services:
   redis:
     image: redis:7-alpine
     container_name: allgomath-redis
-    ports:
-      - "6379:6379"
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?allgomath_docker/.env 에 REDIS_PASSWORD 를 설정하세요}
+      # redis-cli 가 이 값으로 인증한다(healthcheck 용).
+      - REDISCLI_AUTH=${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
       - ./monitoring/redis.conf:/usr/local/etc/redis/redis.conf
-    command: redis-server /usr/local/etc/redis/redis.conf
+    # requirepass 를 컨테이너 안의 임시 파일로 만들어 include 한다. 저장소 파일과 프로세스 인자에 값이 남지 않는다.
+    command:
+      - sh
+      - -c
+      - umask 077 && printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis-auth.conf && chown redis:redis /tmp/redis-auth.conf && exec docker-entrypoint.sh redis-server /usr/local/etc/redis/redis.conf --include /tmp/redis-auth.conf
     networks:
       - backend_network
       - monitoring_network
@@ -107,10 +122,10 @@ services:
       resources:
         limits:
           cpus: '1.0'
-          memory: 2G
+          memory: 256M
         reservations:
-          cpus: '0.5'
-          memory: 512M
+          cpus: '0.25'
+          memory: 64M
     # Health Check
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -129,20 +144,18 @@ services:
   prometheus:
     image: prom/prometheus:latest
     container_name: allgomath-prometheus
-    ports:
-      - "9090:9090"
+    profiles: ["monitoring"]
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
       - ./monitoring/alerts:/etc/prometheus/alerts
       - prometheus_data:/prometheus
+    # 설정을 바꾸면 컨테이너를 재시작한다. HTTP 종료·삭제 API(lifecycle, admin-api)는 켜지 않는다.
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.time=15d'
       - '--web.console.libraries=/etc/prometheus/console_libraries'
       - '--web.console.templates=/etc/prometheus/consoles'
-      - '--web.enable-lifecycle'
-      - '--web.enable-admin-api'
     networks:
       - monitoring_network
     restart: unless-stopped
@@ -151,10 +164,10 @@ services:
       resources:
         limits:
           cpus: '1.0'
-          memory: 1G
+          memory: 384M
         reservations:
           cpus: '0.25'
-          memory: 256M
+          memory: 192M
     # Health Check
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
@@ -173,11 +186,15 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: allgomath-grafana
-    ports:
-      - "3001:3000"
+    profiles: ["monitoring"]
+    # 비밀번호가 비어 있으면 기본 관리자 계정으로 뜨지 않도록 시작 전에 멈춘다.
+    entrypoint:
+      - sh
+      - -c
+      - '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "allgomath_docker/.env 에 GF_SECURITY_ADMIN_PASSWORD 를 설정하세요" >&2; exit 1; }; exec /run.sh'
     environment:
-      # 같은 디렉터리의 .env 에서 주입. 미설정 시 기동 중단.
-      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?allgomath_docker/.env 에 GF_SECURITY_ADMIN_PASSWORD 를 설정하세요}
+      # 같은 디렉터리의 .env 에서 주입. monitoring profile 을 켤 때만 필요하다.
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:-}
       - GF_INSTALL_PLUGINS=redis-datasource
       - GF_SERVER_ROOT_URL=https://monitoring.allgomath.com
       - GF_SERVER_DOMAIN=monitoring.allgomath.com
@@ -201,10 +218,10 @@ services:
       resources:
         limits:
           cpus: '0.5'
-          memory: 512M
-        reservations:
-          cpus: '0.25'
           memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
     # Health Check
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
@@ -223,10 +240,10 @@ services:
   redis-exporter:
     image: oliver006/redis_exporter:latest
     container_name: redis-exporter
-    ports:
-      - "9121:9121"
+    profiles: ["monitoring"]
     environment:
       - REDIS_ADDR=redis://redis:6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
     depends_on:
       redis:
         condition: service_healthy
@@ -239,10 +256,10 @@ services:
       resources:
         limits:
           cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
           memory: 64M
+        reservations:
+          cpus: '0.05'
+          memory: 32M
     # Health Check
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9121/metrics"]
@@ -257,20 +274,24 @@ services:
         max-file: "2"
         labels: "service=redis-exporter"
 
-  # Nginx Reverse Proxy
+  # Nginx Reverse Proxy. api.allgomath.com(CloudFront 오리진)을 받는다.
+  # monitoring.allgomath.com 은 nginx/enabled/monitoring.conf 가 있을 때만 받는다.
   nginx:
     image: nginx:alpine
     container_name: allgomath-nginx
     ports:
       - "80:80"
       - "443:443"
+    environment:
+      # templates/api.conf.template 의 오리진 비밀값. 이 접두어의 변수만 치환한다.
+      - ALLGOMATH_AI_ORIGIN_SECRET=${ALLGOMATH_AI_ORIGIN_SECRET:?allgomath_docker/.env 에 ALLGOMATH_AI_ORIGIN_SECRET 를 설정하세요}
+      - NGINX_ENVSUBST_FILTER=^ALLGOMATH_
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
       - ./nginx/ssl:/etc/letsencrypt:ro
       - ./nginx/certbot:/var/www/certbot:ro
-    depends_on:
-      - allgomath-api
-      - grafana
+      - ./nginx/enabled:/etc/nginx/enabled:ro
     networks:
       - frontend_network
       - backend_network
@@ -281,10 +302,10 @@ services:
       resources:
         limits:
           cpus: '0.5'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
           memory: 64M
+        reservations:
+          cpus: '0.05'
+          memory: 32M
     # Health Check
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
@@ -303,8 +324,7 @@ services:
   alertmanager:
     image: prom/alertmanager:latest
     container_name: allgomath-alertmanager
-    ports:
-      - "9093:9093"
+    profiles: ["monitoring"]
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml
       - alertmanager_data:/alertmanager
@@ -320,10 +340,10 @@ services:
       resources:
         limits:
           cpus: '0.25'
-          memory: 256M
-        reservations:
-          cpus: '0.1'
           memory: 64M
+        reservations:
+          cpus: '0.05'
+          memory: 32M
     # Health Check
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9093/-/healthy"]

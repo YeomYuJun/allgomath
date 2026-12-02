@@ -39,6 +39,8 @@ out/
 # Docker runtime / secrets
 allgomath_docker/.env
 allgomath_docker/nginx/ssl/
+allgomath_docker/nginx/certbot/
+allgomath_docker/nginx/enabled/*.conf
 
 # Claude Code / AI tooling (local)
 .claude/
