@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 0/1 배낭 (백준 12865 평범한 배낭).
+ * 0/1 배낭.
  * params: { capacity }  input: { items: [{ w, v }] }
  * frames: cell(i,w,value,take) 테이블 채우기 -> pick(i,w) 역추적.
  */

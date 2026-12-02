@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * 강의실 배정 (백준 11000). 시작시각 오름차순 스캔 + 최소힙(강의실 종료시각)으로 최소 개수 배정.
+ * 강의실 배정. 시작시각 오름차순 스캔 + 최소힙(강의실 종료시각)으로 최소 개수 배정.
  * input: { lectures: [{ s, e }] }
  * frames: assign(idx,room,reused) 강의별 배정 결정.
  */
