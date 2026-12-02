@@ -49,6 +49,22 @@ docker tag "$hub_user/allgomath-api:latest" allgomath_docker-allgomath-api:lates
 $DC pull redis nginx
 if [ "$MONITORING" = 1 ]; then $DC pull prometheus grafana redis-exporter alertmanager; fi
 
+# 로그 bind 폴더. 없으면 Docker 가 root 소유로 만들어 컨테이너 사용자가 쓰지 못한다.
+# 이미지의 실행 사용자 uid:gid 를 읽어 소유자를 맞춘다. 이미 있으면 소유자만 맞춘다.
+BE_IMAGE=allgomath_docker-allgomath-api:latest
+image_owner() { docker run --rm --entrypoint sh "$1" -c 'echo "$(id -u):$(id -g)"'; }
+own_dir() {  # 폴더, 그 폴더를 쓰는 이미지, 이미지가 아직 없을 때 쓸 uid:gid
+  local dir=$1 image=$2 fallback=$3 owner
+  mkdir -p "$dir"
+  if docker image inspect "$image" >/dev/null 2>&1; then owner=$(image_owner "$image"); else owner=$fallback; fi
+  # 호스트 sudo 없이 바꾸려고 BE 이미지를 root 로 띄워 chown 한다.
+  docker run --rm --user 0 --entrypoint chown -v "$PWD/$dir:/target" "$BE_IMAGE" -R "$owner" /target
+  echo "$dir 소유자: $owner"
+}
+own_dir logs "$BE_IMAGE" ""
+# allgomath-ai 이미지는 node:22-alpine 의 node 사용자(1000:1000)로 돈다.
+own_dir logs-ai "$AI_IMAGE" 1000:1000
+
 # 4. 서비스 기동. AI 이미지는 allgomath-ai 의 배포 워크플로가 GHCR 에서 받아 띄운다.
 services=(redis allgomath-api)
 if [ "$MONITORING" = 1 ]; then services+=(prometheus grafana redis-exporter alertmanager); fi
