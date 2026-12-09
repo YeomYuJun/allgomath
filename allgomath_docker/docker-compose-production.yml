@@ -63,6 +63,8 @@ services:
       - ALLGOMATH_AI_ENABLED=${ALLGOMATH_AI_ENABLED:-false}
       - ALLGOMATH_AI_DAILY_BUDGET_USD=${ALLGOMATH_AI_DAILY_BUDGET_USD:-}
       - ALLGOMATH_AI_ORIGIN_SECRET=${ALLGOMATH_AI_ORIGIN_SECRET}
+      # Turnstile 비밀 키. 비어 있으면 접수에서 확인을 건너뛴다.
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@allgomath-redis:6379
     depends_on:
       redis:
