@@ -75,6 +75,8 @@ services:
     volumes:
       - ./logs-ai:/app/logs
     restart: unless-stopped
+    # 종료 신호 뒤 진행 중 작업을 끝낼 시간. AI 서버의 종료 대기(30초)보다 길게 둔다
+    stop_grace_period: 40s
     # Resource Limits
     deploy:
       resources:
