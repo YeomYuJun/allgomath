@@ -1,134 +1,64 @@
 # AllgoMath
-**Site** : [https://allgomath.com](https://allgomath.com/)
 
-수학적 알고리즘과 시각화를 위한 교육용 플랫폼. 3D 수학 함수, 경사하강법, FFT 변환, 프랙탈 구조, 몬테 카를로 적분, 베지어 곡선 등을 실시간으로 시각화함.
+**Site**: [https://allgomath.com](https://allgomath.com/)
 
-**Backend**: Spring Boot 3.4.3 + Java 17 | **Frontend**: Vue 3 + Three.js | **Cache**: Redis + Spring Cache
+수학·알고리즘 시각화 사이트의 계산 API 서버. 요청을 받아 결과를 계산해 JSON 으로 돌려준다. 데이터베이스는 쓰지 않는다.
 
-> 수학과 알고리즘을 직관적으로 이해할 수 있는 웹 기반 시각화 도구를 목표로 개발 진행 중
-> 
+**Backend**: Spring Boot 3.4.3 + Java 17 + Gradle | **Cache**: Redis + Spring Cache | **Frontend**: [front_allgo](https://github.com/YeomYuJun/front_allgo)
 
 ---
 
-## 📐 주요 기능
+## API
 
-### 3D Function Plotter
+| 경로 | 내용 |
+| --- | --- |
+| `/api/algorithms/automata` | 셀룰러 오토마타 |
+| `/api/algorithms/bezier` | 베지에 곡선 |
+| `/api/algorithms/bfs` | 미로 BFS 최단 경로 |
+| `/api/algorithms/dfs` | 미로 DFS |
+| `/api/algorithms/dp` | 격자 경로 DP |
+| `/api/algorithms/flow` | 플로우 필드 |
+| `/api/algorithms/fourier` | 푸리에 급수, 푸리에 변환 |
+| `/api/algorithms/greedy` | 인터벌 스케줄링 |
+| `/api/algorithms/lissajous` | 리사주 곡선 |
+| `/api/algorithms/pendulum` | 이중 진자 |
+| `/api/algorithms/plotter` | 곡면 샘플링, 경사하강 |
+| `/api/algorithms/sort` | 정렬 |
+| `/api/algorithms/voronoi` | 보로노이 다이어그램 |
+| `/api/algorithms/problems` | 문제 플러그인 |
+| `/api/monte-carlo` | 몬테카를로 적분 |
+| `/api/telemetry` | 프런트 사용 지표 수집 |
 
-사용자 정의 수학 함수 `z = f(x,y)`를 3차원 메시로 실시간 렌더링하여 함수의 형태를 직관적으로 탐색
-
-볼록함수에 대한 경사하강법 최적화 과정을 3D 공간에서 시각화하고 수렴 과정을 단계별로 추적 기능 제공
-
-### Fourier Transform (FFT)
-
-시간 도메인 신호를 주파수 도메인으로 변환하고 Winding Visualization을 통해 FFT 원리를 교육적으로 설명
-
-### Fractal Generator
-
-Mandelbrot, Julia 와 같은 다양한 프랙탈을 동적으로 생성하고 매개변수 조작을 통한 변화 관찰
-
-### Monte Carlo Integration
-
-무작위 샘플링을 통한 수치 적분 과정을 시각화하고 샘플 수에 따른 정확도 수렴을 실시간으로 분석
-
-### Bezier Curves
-
-n차 베지어 곡선의 생성, 미분, 차수 상승, 곡선 길이 계산 등 파라메트릭 곡선의 다양한 수학적 연산 제공
-
-### Sorting Algorithms (개발 예정)
-
-QuickSort, MergeSort, HeapSort 등 정렬 알고리즘의 단계별 실행 과정과 비교 연산 시각화 예정
-
-### Laplace Transform (개발 예정)
-
-시간 도메인 함수의 라플라스 변환 및 역변환 과정을 복소평면에서 시각화 예정
+`/api/fractal`(Mandelbrot·Julia 서버 계산, 타일 캐시, WebP 인코딩)은 `allgomath.fractal.enabled=true` 일 때만 등록된다. 기본은 등록하지 않는다. Fractal 페이지가 브라우저에서 계산하게 된 뒤로 프런트는 이 API 를 부르지 않는다.
 
 ---
 
-## 🏗️ 아키텍처
+## 구조
 
-### 애플리케이션 구조
+기능마다 같은 3층이다: `XController`(라우팅, `@Valid`, 요청 DTO 를 파라미터로 변환) → `XService`(계산) → `dto/`(Java `record`).
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        Client Layer                         │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │   Vue 3 + Three.js (3D Rendering & Interaction)      │   │
-│  │   https://github.com/YeomYuJun/front_allgo           │   │
-│  └──────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
-                              ▼ REST API (JSON)
-┌─────────────────────────────────────────────────────────────┐
-│                   Spring Boot Backend                       │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────────────────────────────────────────┐        │
-│  │          Controller Layer                       │        │
-│  │  /api/math/functions, /api/fractal,             │        │
-│  │  /api/fft, /api/bezier, /api/convex             │        │
-│  └─────────────────────────────────────────────────┘        │
-│                       ▼                                     │
-│  ┌─────────────────────────────────────────────────┐        │
-│  │          Service Layer                          │        │
-│  │  FractalService, FFTService, BezierService,     │        │
-│  │  MonteCarloService, SortService                 │        │
-│  └─────────────────────────────────────────────────┘        │
-│                       ▼                                     │
-│  ┌──────────────────┐        ┌─────────────────────┐        │
-│  │ Algorithm Layer  │        │   Cache Layer       │        │
-│  │ FractalCalculator│◄───────│ TileCacheService    │        │
-│  │ QuickSort, FFT   │        │ CachedFractalService│        │
-│  └──────────────────┘        └─────────────────────┘        │
-│                                     ▼                       │
-│                         ┌─────────────────────┐             │
-│                         │   Redis Cache       │             │
-│                         │   (Computation)     │             │
-│                         └─────────────────────┘             │
-└─────────────────────────────────────────────────────────────┘
+- 서비스 대부분은 `simulation` 패키지의 두 인터페이스 중 하나를 구현한다. `Computer<P,R>` 는 한 번 계산해 결과를 돌려주고, `BatchSimulator<P,S>` 는 N 단계를 계산해 `SimulationResponse<S>` 로 돌려준다.
+- 검증은 두 단계다. 요청 DTO 의 bean-validation 애노테이션이 HTTP 경계에서 걸러 내고, 서비스가 수치와 형태를 검사해 `InvalidParameterException` 을 던진다.
+- `PlotterService.surface` 와 `FourierService.compute` 의 결과는 Redis 에 1시간 캐시한다(`config/CacheConfig`).
+
+## 개발
+
+```bash
+./gradlew build            # 컴파일과 전체 테스트
+./gradlew build -x test    # 테스트 없이 컴파일
+./gradlew test             # 전체 테스트
+./gradlew bootRun          # :8080 에서 실행
 ```
 
-### 주요 설계 패턴
+- `bootRun` 은 `localhost:6379` 의 Redis 가 필요하다. 테스트는 `test` 프로파일(`spring.cache.type=none`)을 써서 Redis 없이 돈다.
+- 테스트는 기능마다 두 파일이다. `*ServiceTest` 는 Spring 컨텍스트 없이 서비스를 직접 만들어 계산 결과를 확인하고, `*CharacterizationTest` 는 `MockMvc` 로 HTTP 응답(상태 코드, JSON 형태, 검증 거절)을 확인한다.
 
-- **Layered Architecture**: Controller → Service → Algorithm 계층 분리로 관심사 명확화
-- **Strategy Pattern**: 알고리즘별 독립 구현 (FractalCalculatorFactory, 정렬 알고리즘 클래스)
-- **Cache-Aside Pattern**: Redis 기반 계산 결과 캐싱으로 중복 연산 최소화
-- **DTO Pattern**: 클라이언트-서버 간 데이터 전송 객체 표준화
+## 배포
 
-### 핵심 기술 스택
+`master` 에 `src/**`, `build.gradle`, `Dockerfile`, `.github/workflows/deploy-backend.yml` 변경이 push 되면 GitHub Actions 가 빌드해 서버에 배포한다.
 
-- **Framework**: Spring Boot 3.4.3, Spring Security, Spring Data JPA
-- **Monitoring**: Spring Actuator,  Prometheus, Grafana
-- **Build**: Gradle, Java 17
+`allgomath_docker/` 에 운영 호스트의 컨테이너 구성이 있다.
 
----
-
-## 📊 모니터링 아키텍처
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                   Monitoring Stack                           │
-├──────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐     ┌──────────────┐     ┌───────────────┐ │
-│  │  Spring Boot │───▶│  Prometheus  │───▶│   Grafana     │ │
-│  │   Actuator   │     │   :9090      │     │    :3001      │ │
-│  │  /actuator/* │     │  (Metrics)   │     │(Visualization)│ │
-│  └──────────────┘     └──────────────┘     └───────────────┘ │
-│                              ▲                               │
-│  ┌──────────────┐     ┌───────────────┐                      │
-│  │    Redis     │───▶│Redis Exporter │                      │
-│  │   :6379      │     │   :9121       │                      │
-│  │  (Cache)     │     │ (Cache Metrics)                      │
-│  └──────────────┘     └───────────────┘                      │
-└──────────────────────────────────────────────────────────────┘
-```
-
-### Docker Compose 구성
-
-- **allgomath-api**: Spring Boot 애플리케이션 (포트 8080)
-- **redis**: Redis 캐시 서버 (포트 6379)
-- **prometheus**: 메트릭 수집 및 저장 (포트 9090)
-- **grafana**: 메트릭 시각화 대시보드 (포트 3001)
-- **redis-exporter**: Redis 성능 지표 수집 (포트 9121)
-
----
-프론트엔드는 별도 저장소에서 관리됨:
-
-**Frontend Repository**: https://github.com/YeomYuJun/front_allgo
+- `docker-compose-production.yml`: `allgomath-api`(이 서버), `allgomath-ai`(AI Problem Lab 서비스), `redis`, 그리고 `monitoring` 프로파일을 줄 때만 뜨는 `prometheus`·`grafana`
+- `nginx/`: 앞단 nginx 설정
+- `monitoring/`: Prometheus 수집 설정과 알림 규칙, Grafana 대시보드
