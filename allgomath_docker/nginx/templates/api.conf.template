@@ -7,6 +7,19 @@ map $http_x_allgomath_origin_secret $allgomath_origin_ok {
     "${ALLGOMATH_AI_ORIGIN_SECRET}" 1;
 }
 
+# 속도 제한의 기준이 되는 방문자 IP. 이 서버에 닿는 주소($remote_addr)는 CloudFront 엣지라서 쓰지 않는다.
+# CloudFront 가 X-Forwarded-For 끝에 붙인 값이 방문자 IP 다. 헤더가 없으면 접속 주소를 쓴다.
+map $http_x_forwarded_for $allgomath_client_ip {
+    default $remote_addr;
+    "~(?<agm_xff_last>[^,\s]+)\s*$" $agm_xff_last;
+}
+
+# 방문자 IP 마다의 초당 요청 수. 넘으면 429 (nginx.conf 의 limit_req_status).
+# 계산 API 는 슬라이더를 끌 때 요청이 이어지고 한 IP 를 여러 사람이 함께 쓰는 곳(교실)이 있어 넉넉히 둔다.
+limit_req_zone $allgomath_client_ip zone=allgomath_api:10m rate=30r/s;
+# AI 화면은 작업 상태를 1.5초마다 조회한다.
+limit_req_zone $allgomath_client_ip zone=allgomath_ai:10m rate=10r/s;
+
 server {
     listen 443 ssl;
     http2 on;
@@ -32,6 +45,7 @@ server {
     proxy_connect_timeout 5s;
 
     location /api/ai/ {
+        limit_req zone=allgomath_ai burst=30 nodelay;
         set $ai_upstream http://allgomath-ai:8081;
         proxy_pass $ai_upstream;
         proxy_read_timeout 120s;
@@ -40,6 +54,7 @@ server {
     location /api/ {
         # 계산 API 의 정상 요청 본문은 100KB 안쪽이다. 큰 본문은 JSON 파싱 전에 413 으로 거절한다
         client_max_body_size 512k;
+        limit_req zone=allgomath_api burst=60 nodelay;
         set $api_upstream http://allgomath-api:8080;
         proxy_pass $api_upstream;
         proxy_read_timeout 60s;
