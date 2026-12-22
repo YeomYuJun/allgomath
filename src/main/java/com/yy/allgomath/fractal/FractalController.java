@@ -5,8 +5,10 @@ import com.yy.allgomath.fractal.image.FractalImageEncoder;
 import com.yy.allgomath.monitoring.AlgorithmPerformanceMetrics;
 import io.micrometer.core.annotation.Timed;
 import io.micrometer.core.instrument.Timer;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,12 +25,19 @@ import java.util.Map;
 /**
  * 프랙탈 REST 컨트롤러. HTTP 변환 + 파라미터 검증 + 메트릭만 담당.
  * 비즈니스 로직은 {@link FractalService}, 이미지 인코딩은 {@link FractalImageEncoder}에 위임.
+ * Fractal 페이지가 브라우저에서 계산하게 된 뒤로 프런트는 이 API 를 부르지 않는다.
+ * 그래서 allgomath.fractal.enabled=true 일 때만 라우트를 등록한다(기본은 등록하지 않음).
  */
 @RestController
+@ConditionalOnProperty(name = "allgomath.fractal.enabled", havingValue = "true")
 @RequestMapping("/api/fractal")
 @Validated
 @RequiredArgsConstructor
 public class FractalController {
+
+    // resolution 은 한 변의 칸 수라 응답과 캐시 항목이 resolution 제곱에 비례한다
+    private static final int MAX_RESOLUTION = 1024;
+    private static final int MAX_ITERATIONS = 5000;
 
     private static final MediaType IMAGE_WEBP = MediaType.parseMediaType("image/webp");
 
@@ -39,8 +48,8 @@ public class FractalController {
     @GetMapping("/generate/image")
     public ResponseEntity<byte[]> generateFractalImage(
             @RequestParam String type,
-            @RequestParam @Min(1) int iterations,
-            @RequestParam @Min(1) int resolution,
+            @RequestParam @Min(1) @Max(MAX_ITERATIONS) int iterations,
+            @RequestParam @Min(1) @Max(MAX_RESOLUTION) int resolution,
             @RequestParam(defaultValue = "classic") String colorScheme,
             @RequestParam(defaultValue = "true") boolean smooth,
             @RequestParam(defaultValue = "0.0") double centerX,
@@ -74,8 +83,8 @@ public class FractalController {
     @GetMapping("/generate")
     public ResponseEntity<FractalResult> generateFractal(
             @RequestParam String type,
-            @RequestParam @Min(1) int iterations,
-            @RequestParam @Min(1) int resolution,
+            @RequestParam @Min(1) @Max(MAX_ITERATIONS) int iterations,
+            @RequestParam @Min(1) @Max(MAX_RESOLUTION) int resolution,
             @RequestParam(defaultValue = "classic") String colorScheme,
             @RequestParam(defaultValue = "true") boolean smooth,
             @RequestParam(defaultValue = "0.0") double centerX,

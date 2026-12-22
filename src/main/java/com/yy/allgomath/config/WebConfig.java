@@ -1,6 +1,7 @@
 package com.yy.allgomath.config;
 
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +14,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.imageio.ImageIO;
-import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -56,26 +57,26 @@ public class WebConfig {
         return http.build();
     }
 
+    /**
+     * 브라우저의 교차 출처 호출을 허용할 Origin 패턴. 운영 FE 는 같은 도메인의 /api 로 호출하고,
+     * 로컬 개발 서버(5173)와 미리보기(4173)만 다른 출처에서 직접 부른다.
+     */
+    @Value("${allgomath.cors.allowed-origin-patterns:https://allgomath.com,https://d2qbdf5fpx2lej.cloudfront.net,http://localhost:*,http://127.0.0.1:*}")
+    private List<String> allowedOriginPatterns;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // 모든 Origin 허용으로 디버깅 (임시)
-        configuration.setAllowedOriginPatterns(Arrays.asList("*"));
-        // configuration.setAllowedOrigins(Arrays.asList(
-        //         "http://localhost:5173",        // 로컬 개발용
-        //         "https://allgomath.com",        // 프로덕션 도메인
-        //         "https://d2qbdf5fpx2lej.cloudfront.net", // CloudFront
-        //         "https://api.allgomath.com"     // API 도메인 (혹시 모를 직접 접근)
-        // ));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        //configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
-        configuration.setAllowedHeaders(Arrays.asList("*")); // 모든 헤더 허용
-        configuration.setExposedHeaders(Arrays.asList("*"));
-        configuration.setAllowCredentials(true);
+        configuration.setAllowedOriginPatterns(allowedOriginPatterns);
+        configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("Content-Type", "Accept"));
+        // 쿠키나 인증 헤더를 쓰는 API 가 없으므로 자격 증명 포함 요청은 허용하지 않는다
+        configuration.setAllowCredentials(false);
+        configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration); // 모든 경로에 CORS 적용
-        
+        source.registerCorsConfiguration("/**", configuration);
+
         return source;
     }
 }

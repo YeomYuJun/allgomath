@@ -8,3 +8,8 @@ spring:
 logging:
   level:
     root: WARN
+
+# 프랙탈 API 는 기본으로 등록되지 않는다. 테스트는 그 동작을 고정하려고 켠다
+allgomath:
+  fractal:
+    enabled: true
