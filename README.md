@@ -13,14 +13,17 @@
 | 경로 | 내용 |
 | --- | --- |
 | `/api/algorithms/automata` | 셀룰러 오토마타 |
+| `/api/algorithms/backtracking` | N-Queens 백트래킹 탐색 |
 | `/api/algorithms/bezier` | 베지에 곡선 |
 | `/api/algorithms/bfs` | 미로 BFS 최단 경로 |
+| `/api/algorithms/crypto` | 타원곡선 스칼라 곱, RSA 거듭제곱, SHA-256 라운드 |
 | `/api/algorithms/dfs` | 미로 DFS |
 | `/api/algorithms/dp` | 격자 경로 DP |
 | `/api/algorithms/flow` | 플로우 필드 |
 | `/api/algorithms/fourier` | 푸리에 급수, 푸리에 변환 |
 | `/api/algorithms/greedy` | 인터벌 스케줄링 |
 | `/api/algorithms/lissajous` | 리사주 곡선 |
+| `/api/algorithms/mst` | 최소 신장 트리의 Kruskal 과 Prim |
 | `/api/algorithms/octree` | 옥트리(평면은 쿼드트리) 만들기, 최근접 탐색 |
 | `/api/algorithms/pathfinding` | 비용이 있는 격자의 Dijkstra 와 A*, 음수 간선이 있는 방향 그래프의 Bellman-Ford 와 Floyd-Warshall |
 | `/api/algorithms/pendulum` | 이중 진자 |
