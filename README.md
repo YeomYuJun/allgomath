@@ -22,7 +22,7 @@
 | `/api/algorithms/greedy` | 인터벌 스케줄링 |
 | `/api/algorithms/lissajous` | 리사주 곡선 |
 | `/api/algorithms/octree` | 옥트리(평면은 쿼드트리) 만들기, 최근접 탐색 |
-| `/api/algorithms/pathfinding` | 비용이 있는 격자의 Dijkstra 와 A* |
+| `/api/algorithms/pathfinding` | 비용이 있는 격자의 Dijkstra 와 A*, 음수 간선이 있는 방향 그래프의 Bellman-Ford 와 Floyd-Warshall |
 | `/api/algorithms/pendulum` | 이중 진자 |
 | `/api/algorithms/plotter` | 곡면 샘플링, 경사하강 |
 | `/api/algorithms/sort` | 정렬 |
