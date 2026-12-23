@@ -25,6 +25,7 @@
 | `/api/algorithms/pathfinding` | 비용이 있는 격자의 Dijkstra 와 A* |
 | `/api/algorithms/pendulum` | 이중 진자 |
 | `/api/algorithms/plotter` | 곡면 샘플링, 경사하강 |
+| `/api/algorithms/segment-tree` | 세그먼트 트리 만들기, 구간 질의, 한 칸 갱신 |
 | `/api/algorithms/sort` | 정렬 |
 | `/api/algorithms/voronoi` | 보로노이 다이어그램 |
 | `/api/algorithms/problems` | 문제 플러그인 |
