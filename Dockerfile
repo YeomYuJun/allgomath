@@ -1,4 +1,9 @@
-# Multi-stage build for optimization
+# jar 를 어디서 가져올지 고른다. builder(기본)는 이미지 안에서 gradle 로 빌드하고,
+# context 는 빌드 컨텍스트의 build/libs 에 이미 있는 jar 를 쓴다(gradle 을 돌리지 않는다).
+# 배포 워크플로는 앞 단계에서 빌드한 jar 가 있으므로 --build-arg JAR_SOURCE=context 로 부른다.
+# 고르지 않은 쪽 단계는 BuildKit 이 건너뛴다
+ARG JAR_SOURCE=builder
+
 FROM eclipse-temurin:17-jdk-jammy AS builder
 
 WORKDIR /app
@@ -15,6 +20,14 @@ RUN chmod +x gradlew && ./gradlew dependencies --no-daemon
 COPY src src
 RUN ./gradlew build -x test --no-daemon
 
+FROM scratch AS jar-from-builder
+COPY --from=builder /app/build/libs/*-SNAPSHOT.jar /app.jar
+
+FROM scratch AS jar-from-context
+COPY build/libs/*-SNAPSHOT.jar /app.jar
+
+FROM jar-from-${JAR_SOURCE} AS jar
+
 # Production 이미지
 FROM eclipse-temurin:17-jre-jammy
 
@@ -27,7 +40,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # JAR 파일 복사
-COPY --from=builder /app/build/libs/*-SNAPSHOT.jar app.jar
+COPY --from=jar /app.jar app.jar
 
 # 로그 디렉토리 생성
 RUN mkdir -p /app/logs
