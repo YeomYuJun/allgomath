@@ -17,6 +17,8 @@ services:
       - SPRING_DATA_REDIS_HOST=allgomath-redis
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      # 방문자 집계 조회(GET /api/telemetry/stats)의 열쇠. 비어 있으면 그 라우트는 404 다
+      - ALLGOMATH_TELEMETRY_STATS_KEY=${ALLGOMATH_STATS_KEY:-}
       - JAVA_OPTS=-Xms256m -Xmx512m -XX:+UseSerialGC
       - MANAGEMENT_METRICS_TAGS_APPLICATION=allgomath-api
     depends_on:

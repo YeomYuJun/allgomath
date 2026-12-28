@@ -39,7 +39,13 @@ jobs:
       - name: Build with Gradle
         run: |
           chmod +x gradlew
-          ./gradlew build -x test --no-daemon
+          # 캐시가 없으면 의존성을 Maven Central 에서 받는데 429 로 실패할 때가 있다. 받은 것은 남으므로 기다렸다 다시 돌린다
+          for attempt in 1 2 3; do
+            if ./gradlew build -x test --no-daemon; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Gradle build failed (attempt $attempt), retrying in 30s"
+            sleep 30
+          done
           echo "Gradle build completed"
 
       # 4. Docker Hub 로그인

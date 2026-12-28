@@ -33,7 +33,7 @@
 | `/api/algorithms/voronoi` | 보로노이 다이어그램 |
 | `/api/algorithms/problems` | 문제 플러그인 |
 | `/api/monte-carlo` | 몬테카를로 적분 |
-| `/api/telemetry` | 프런트 사용 지표 수집 |
+| `/api/telemetry` | 프런트 사용 지표 수집(`POST /pv`)과 기간 집계 조회(`GET /stats`, 열쇠 헤더 필요) |
 
 `/api/fractal`(Mandelbrot·Julia 서버 계산, 타일 캐시, WebP 인코딩)은 `allgomath.fractal.enabled=true` 일 때만 등록된다. 기본은 등록하지 않는다. Fractal 페이지가 브라우저에서 계산하게 된 뒤로 프런트는 이 API 를 부르지 않는다.
 
